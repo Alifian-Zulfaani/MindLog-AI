@@ -1,6 +1,6 @@
 # 🧠 MindLog AI
 
-> **Your Daily AI Companion.** Jurnal harian cerdas yang memahami perasaanmu, menganalisis mood, dan memberikan insight berharga menggunakan Google Gemini AI.
+> **Your Daily AI Companion.** Jurnal harian cerdas yang memahami perasaanmu, menganalisis mood, dan memberikan refleksi serta insight personal menggunakan Google Gemini AI.
 
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)
@@ -14,17 +14,74 @@
 
 ## ✨ Fitur Utama
 
-- **📱 Mobile First Experience** — Seluruh layout dan komponen di-redesign sepenuhnya dengan pendekatan *mobile-first*, menghadirkan tampilan UI/UX yang modern, *clean*, dan lebih mudah dinavigasikan melalui navigasi bawah (*Bottom Navigation*).
-- **🧭 Ekosistem Dasbor Lengkap** — Telah terintegrasi dengan struktur multi-halaman untuk pengalaman jurnal yang lebih komprehensif:
-  - **Dashboard**: Tampilan utama untuk *journaling* cepat dan performa emosional harian.
-  - **Chat AI**: Ruang interaktif eksklusif untuk ngobrol dengan AI secara personal.
-  - **Report**: Laporan mendalam terkait perubahan *mood* dan statistik mingguan.
-  - **Profile**: Halaman manajemen data profil.
-- **📝 Smart Journaling** — Tulis ceritamu hari ini dengan antarmuka yang bersih dan bebas distraksi.
-- **🤖 AI Mood Analysis** — Google Gemini AI membaca jurnalmu, memberikan skor mood (1-10), label emosi, dan saran singkat yang berempati.
-- **📊 Weekly Mood Chart** — Visualisasi grafik perubahan emosi mingguanmu, lengkap dengan rata-rata skor.
-- **🔐 Secure & Private** — Data tersimpan aman menggunakan Supabase Auth (Magic Link) & PostgreSQL dengan Row Level Security. Sistem *session handling* diproteksi dan diarahkan otomatis (*route-based redirect*) oleh *middleware*.
-- **⚡ Modern Tech Stack** — Dibangun dengan Next.js 15 (App Router), Server Actions, dan Turbopack untuk performa maksimal.
+- **📱 Mobile-First Experience** — Antarmuka bersih dan fokus pada pengalaman mobile dengan *Top Navigation* dan *Bottom Navigation* (`Beranda`, `Chat AI`, `Laporan`, `Profile`).
+- **📝 Smart Journaling (CRUD Lengkap)** — Tulis catatan harian dengan validasi karakter (`10–5000` karakter), baca cerita lengkap lewat modal detail, edit catatan (otomatis mereset analisis AI lama agar bisa dianalisis ulang), dan hapus catatan dengan konfirmasi.
+- **🤖 3 Kemampuan AI Terintegrasi (Gemini 2.5 Flash)**:
+  1. **AI Mood Analysis** — Menganalisis satu entri jurnal menjadi skor mood (`1–10`), label emosi (`mood_label`), dan saran hangat singkat (`aiSummary`).
+  2. **AI Chat Reflection** — Ruang ngobrol multi-turn yang dapat menyertakan **5 jurnal terakhir** pengguna sebagai konteks percakapan.
+  3. **AI 30-Day Report Summary** — Ringkasan on-demand dari hingga 25 entri selama 30 hari terakhir (gambaran umum, pola emosi, dan langkah praktis).
+- **📊 Grafik & Laporan Mood (Timezone-Aware)** — Grafik tren mingguan (7 hari) dan bulanan (30 hari) dihitung sesuai timezone lokal browser pengguna, lengkap dengan rata-rata skor, distribusi mood (Positif/Netral/Berat), dan label emosi terbanyak.
+- **👤 Profil, Tema & Ekspor Data** — Ubah nama tampilan, ganti tema Terang/Gelap (persisten di `localStorage`), dan unduh cadangan seluruh jurnal dalam format JSON.
+- **🔐 Secure & Private** — Supabase Magic Link Auth dengan proteksi *middleware*, validasi *open-redirect* pada callback, dan verifikasi kepemilikan `userId` di seluruh Server Actions.
+
+---
+
+## ⚙️ Cara Kerja Fitur & Alur Konteks AI
+
+Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Server Actions ([src/actions/ai-actions.ts](src/actions/ai-actions.ts)) agar `GOOGLE_AI_API_KEY` tidak pernah terekspos ke browser dan seluruh data konteks diambil langsung dari database milik user yang terautentikasi.
+
+### 1. Autentikasi & Proteksi Sesi
+1. User memasukkan email di `/login` → Server Action `login` ([src/actions/auth-actions.ts](src/actions/auth-actions.ts)) memvalidasi email dengan Zod dan memanggil `supabase.auth.signInWithOtp` dengan `emailRedirectTo` ke `/auth/callback`.
+2. Saat link diklik, [src/app/auth/callback/route.ts](src/app/auth/callback/route.ts) menukar `code` PKCE menjadi session cookie lalu memvalidasi parameter `next` lewat `getSafeRedirectPath()` agar tidak terjadi *open redirect*. Jika gagal, user diarahkan ke `/auth/auth-code-error`.
+3. [middleware.ts](src/middleware.ts) me-refresh sesi pada setiap request dan mengarahkan user yang belum login ke `/login`.
+4. Di Server Components, `getCurrentUser()` ([src/lib/supabase/server.ts](src/lib/supabase/server.ts)) dibungkus `React.cache()` agar pengecekan user tidak dipanggil berulang kali dalam satu request lifecycle.
+
+### 2. Journaling (Create, Read, Update, Delete & Export)
+- **Create (`createEntry`)**: Form di [CreateEntryForm.tsx](src/components/features/CreateEntryForm.tsx) mengirim teks ke `createEntry` ([src/actions/journal-actions.ts](src/actions/journal-actions.ts)), divalidasi dengan `journalSchema` (`.trim()`, `min(10)`, `max(5000)`), disimpan ke tabel `entries`, lalu melakukan `revalidatePath("/dashboard")` dan `revalidatePath("/report")`.
+- **Read (`dashboard/page.tsx`)**: Mengambil maksimal 30 entri terbaru untuk carousel [JournalCard.tsx](src/components/features/JournalCard.tsx) dan data 8 hari terakhir untuk grafik mingguan.
+- **Update & Delete (`updateEntry`, `deleteEntry`)**: Hanya memodifikasi/menghapus baris jika `and(eq(entries.id, entryId), eq(entries.userId, user.id))` cocok. Saat konten diedit, kolom `moodScore`, `moodLabel`, dan `aiSummary` di-reset ke `null`.
+- **Export (`exportUserEntries`)**: Mengambil seluruh jurnal milik `user.id` dari PostgreSQL dan mengunduhnya di browser sebagai file `mindlog-entries-YYYY-MM-DD.json`.
+
+### 3. Cara Kerja AI #1 — Analisis Mood per Entri (`analyzeEntry`)
+```text
+[Klik "Analisis Mood" di JournalCard]
+   │  hanya mengirim entryId (UUID)
+   ▼
+[Server Action: analyzeEntry(entryId)]
+   ├─ 1. Validasi UUID & cek sesi user (supabase.auth.getUser)
+   ├─ 2. Ambil contentRaw langsung dari DB (WHERE id = entryId AND user_id = user.id)
+   ├─ 3. Pisahkan instruksi sistem (`systemInstruction`) dari data jurnal user
+   ├─ 4. Panggil Gemini 2.5 Flash dengan `responseMimeType: "application/json"`
+   ├─ 5. Validasi output dengan Zod + bulatkan mood_score (1-10)
+   └─ 6. Update kolom moodScore, moodLabel, aiSummary di DB + revalidatePath
+```
+**Catatan keamanan**: Konten jurnal **tidak** diterima dari parameter client, melainkan dibaca ulang dari database setelah verifikasi kepemilikan untuk mencegah manipulasi konten atau IDOR.
+
+### 4. Cara Kerja AI #2 — AI Chat Reflection (`sendChatReflection`)
+```text
+[ChatInterface di /chat]
+   │  mengirim riwayat pesan (role: user/model) + flag `includeRecentJournals`
+   ▼
+[Server Action: sendChatReflection(messages, includeRecentJournals)]
+   ├─ 1. Validasi array pesan (maks 30 pesan, tiap pesan maks 2000 karakter) & cek sesi user
+   ├─ 2. Jika `includeRecentJournals = true`:
+   │     Query 5 jurnal terbaru milik user dari PostgreSQL
+   │     (tanggal, moodScore, moodLabel, potongan isi maks 350 karakter/entri)
+   ├─ 3. Gabungkan daftar jurnal ke dalam `systemInstruction` sebagai konteks bacaan AI
+   ├─ 4. Susun history percakapan (dimulai dari pesan `user` pertama sesuai aturan Gemini SDK)
+   └─ 5. Panggil `model.startChat({ history }).sendMessage(pesanTerakhir)` → balas ke UI
+```
+- **Mengapa konteks ditaruh di `systemInstruction`?** Karena model LLM bersifat *stateless* di setiap request API. Dengan menyuntikkan 5 jurnal terbaru ke `systemInstruction` di server, Gemini langsung memahami latar belakang kondisi emosional pengguna tanpa user harus menyalin-tempel isi jurnalnya secara manual.
+- **Privasi & kontrol**: Pengguna bisa mematikan toggle *"Sertakan 5 jurnal terakhir sebagai konteks"* kapan saja bila ingin mengobrol tanpa konteks jurnal. Riwayat chat disimpan di state browser (hilang saat halaman di-refresh atau klik **Reset**).
+
+### 5. Cara Kerja AI #3 — Ringkasan Laporan 30 Hari (`generateMoodReportSummary`)
+- Dipicu secara **on-demand** saat pengguna menekan tombol *"Buat Ringkasan"* di halaman `/report` ([ReportAiSummary.tsx](src/components/features/ReportAiSummary.tsx)) agar tidak menghabiskan kuota API setiap kali halaman dibuka.
+- Server Action mengambil hingga **25 jurnal** dalam 30 hari terakhir (maks 250 karakter/entri), mengirimkannya ke Gemini 2.5 Flash dengan `responseMimeType: "application/json"`, lalu memvalidasi hasil terstruktur: `overview`, `pattern`, dan `recommendation`.
+
+### 6. Grafik Mood & Timezone Lokal
+- Server hanya mengirim timestamp ISO + `moodScore` ke client component [MoodChart.tsx](src/components/features/MoodChart.tsx) dan [WeeklyMoodCard.tsx](src/components/features/WeeklyMoodCard.tsx).
+- Pengelompokan tanggal harian (`prepareChartData` di [src/lib/helpers/mood.ts](src/lib/helpers/mood.ts)) dijalankan di browser setelah mount agar batas hari mengikuti timezone lokal pengguna (misal WIB/WITA/WIT), bukan timezone server UTC.
+- Hari tanpa jurnal diberi nilai `null` dan dihubungkan dengan `connectNulls` pada Recharts agar kurva grafik tidak jatuh ke angka `0`.
 
 ---
 
@@ -36,10 +93,11 @@
 | **Language** | TypeScript 5 |
 | **Database & Auth** | [Supabase](https://supabase.com/) (PostgreSQL + Magic Link Auth) |
 | **ORM** | [Drizzle ORM](https://orm.drizzle.team/) |
-| **AI Model** | [Google Gemini 2.5 Flash](https://ai.google.dev/) |
+| **AI Model** | [Google Gemini 2.5 Flash](https://ai.google.dev/) (`@google/generative-ai`) |
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
 | **Charts** | [Recharts](https://recharts.org/) |
 | **Validation** | [Zod](https://zod.dev/) |
+| **Testing** | Node.js Test Runner (`node --import tsx --test`) |
 | **Deployment** | [Vercel](https://vercel.com/) |
 
 ---
@@ -49,61 +107,60 @@
 ```text
 mindlog-ai/
 ├── src/
-│   ├── actions/              # Server Actions (AI, Auth, Journal)
+│   ├── actions/
+│   │   ├── ai-actions.ts          # analyzeEntry, sendChatReflection, generateMoodReportSummary
+│   │   ├── auth-actions.ts        # login, signOutAction, updateProfileAction
+│   │   └── journal-actions.ts     # createEntry, updateEntry, deleteEntry, exportUserEntries
 │   ├── app/
-│   │   ├── (auth)/login/     # Halaman login yang responsif (Magic Link)
-│   │   ├── (dashboard)/      # Layout berpelindung dengan Bottom & Top Nav
-│   │   │   ├── chat/         # Halaman interaksi Chat AI
-│   │   │   ├── dashboard/    # Tampilan utama dashboard jurnal & chart
-│   │   │   ├── profile/      # Halaman manajemen profil
-│   │   │   ├── report/       # Halaman analitik dan laporan lengkap
-│   │   │   └── layout.tsx    # Layout utama yang membungkus komponen navigasi global
-│   │   ├── auth/callback/    # OAuth callback handler
-│   │   ├── globals.css       # Tailwind CSS + theme variables
-│   │   ├── layout.tsx        # Root layout
-│   │   └── page.tsx          # Autoredirect didorong middleware
+│   │   ├── (auth)/login/          # Halaman login Magic Link
+│   │   ├── (dashboard)/
+│   │   │   ├── chat/              # Halaman AI Chat Reflection
+│   │   │   ├── dashboard/         # Beranda: input jurnal, carousel, grafik mingguan
+│   │   │   ├── profile/           # Profil, edit nama, tema gelap/terang, ekspor JSON
+│   │   │   ├── report/            # Laporan mood 30 hari & ringkasan AI
+│   │   │   ├── error.tsx          # Error boundary dashboard
+│   │   │   ├── layout.tsx         # Layout TopNav + BottomNav
+│   │   │   └── loading.tsx        # Loading skeleton
+│   │   ├── auth/
+│   │   │   ├── auth-code-error/   # Halaman fallback jika Magic Link gagal/kedaluwarsa
+│   │   │   └── callback/          # PKCE auth callback handler
+│   │   ├── globals.css            # Tailwind CSS v4 + dark mode tokens + @utility pb-safe
+│   │   ├── layout.tsx             # Root layout + theme bootstrapper
+│   │   ├── not-found.tsx          # Halaman 404 kustom
+│   │   └── page.tsx               # Redirect root ke /dashboard
 │   ├── components/
-│   │   ├── features/         # Komponen logika fitur (AnalyzeButton, MoodChart, dsb.)
-│   │   ├── shared/           # Navigasi UI global (BottomNav.tsx, TopNav.tsx, UserNav.tsx)
-│   │   └── ui/               # Primitif komponen UI (dari shadcn)
-│   ├── db/                   # Koneksi dan definisi schema Drizzle ORM
-│   ├── lib/                  # Utilitas, helper, dan koneksi Supabase Server
-│   └── types/                # Definisi TypeScript yang disinkronisasi
-├── middleware.ts             # Route-based authentication redirects & session management
-├── drizzle.config.ts         # Konfigurasi Drizzle Kit
+│   │   ├── features/              # AnalyzeButton, ChatInterface, CreateEntryForm, JournalCard,
+│   │   │                          # MoodChart, ProfileClient, ReportAiSummary, WeeklyMoodCard
+│   │   ├── shared/                # BottomNav, TopNav, UserNav
+│   │   └── ui/                    # Primitif UI (button, card, dropdown-menu, input, label, textarea)
+│   ├── db/
+│   │   ├── index.ts               # Drizzle + Postgres singleton connection
+│   │   └── schema.ts              # Tabel entries + index (user_id, created_at)
+│   ├── lib/
+│   │   ├── helpers/mood.ts        # Helper style, emoji, prepareChartData, computeMoodStats (+ unit test)
+│   │   ├── supabase/server.ts     # Supabase SSR client + getCurrentUser (React.cache)
+│   │   ├── validations/journal.ts # Schema Zod terpusat (+ unit test)
+│   │   └── utils.ts
+│   └── types/index.ts             # Shared TypeScript types
+├── middleware.ts                  # Route protection & Supabase session refresh
+├── drizzle.config.ts              # Konfigurasi Drizzle Kit
+├── eslint.config.mjs              # Konfigurasi ESLint
 └── package.json
 ```
 
 ---
 
-## 🏗️ Architecture Decisions
-
-- **Server Actions** — Semua mutasi data (create entry, analyze mood, auth) menggunakan React Server Actions, bukan API routes. Lebih type-safe dan menghilangkan boilerplate fetch.
-- **Route Groups & Middleware** — Memisahkan layout publik dan terproteksi secara elegan. Didukung dengan pemrosesan sesi rute dalam *middleware* yang secara dinamis me-*redirect* jika status otentikasi belum ada.
-- **Mobile First Design** — Mengusung komponen UI yang ramping (*clean*) dengan struktur CSS utilitas yang optimal untuk orientasi responsif, memastikan tata letak dan ikon proporsional pada seluler (*mobile*).
-- **Drizzle ORM** — Dipilih karena type-safe, ringan, dan SQL-first mindset. Schema didefinisikan sebagai TypeScript.
-- **Component Architecture** — Dibagi 3 layer: `ui/` (primitives dari shadcn), `shared/` (layout/nav), dan `features/` (business logic components).
-
----
-
 ## 🚀 Cara Menjalankan (Local Development)
 
-1. **Clone Repository**
+1. **Clone & Install Dependencies**
 
    ```bash
    git clone https://github.com/alifian-zulfaani/mindlog-ai.git
    cd mindlog-ai
-   ```
-
-2. **Install Dependencies**
-
-   ```bash
    npm install
    ```
 
-3. **Setup Environment Variables**
-
-   Buat file `.env.local` dan isi dengan kredensial berikut:
+2. **Setup Environment Variables (`.env.local`)**
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
@@ -113,38 +170,29 @@ mindlog-ai/
    NEXT_PUBLIC_BASE_URL=http://localhost:3000
    ```
 
-4. **Jalankan Database Migration** *(opsional, jika setup awal)*
+3. **Konfigurasi Supabase Auth**
+   - Masuk ke **Supabase Dashboard → Authentication → URL Configuration**.
+   - Tambahkan `http://localhost:3000/**` ke daftar **Redirect URLs** (dan URL production saat deploy).
+   - Pastikan **Row Level Security (RLS)** aktif pada tabel `entries` di Supabase.
+
+4. **Sinkronisasi Schema Database**
 
    ```bash
    npx drizzle-kit push
    ```
 
-5. **Jalankan Development Server**
+5. **Jalankan Development Server & Verifikasi**
 
    ```bash
-   npm run dev
+   npm run dev        # Jalankan server lokal di http://localhost:3000
+   npx tsc --noEmit   # Cek tipe TypeScript
+   npm run lint       # Cek ESLint
+   npm test           # Jalankan unit test (mood helpers & validasi)
+   npm run build      # Build production
    ```
-
-   Buka [http://localhost:3000](http://localhost:3000) di browser.
-
----
-
-## 📸 Preview
-
-*Tampilan *Mobile-First* Terkini*
-
-| Login Page | Dashboard |
-|:---:|:---:|
-| ![Login](public/login-preview.png) | ![Dashboard](public/preview.png) |
 
 ---
 
 ## 📄 License
 
 MIT © 2026 [Alifian Zulfaani](https://github.com/alifian-zulfaani)
-
----
-
-<p align="center">
-  Dibuat dengan ❤️ untuk masa depan <strong>Frontend Development 2026</strong>.
-</p>
