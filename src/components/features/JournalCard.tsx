@@ -56,6 +56,9 @@ export function JournalCard({ entry }: JournalCardProps) {
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setIsOpen(false);
@@ -64,7 +67,10 @@ export function JournalCard({ entry }: JournalCardProps) {
       }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen]);
 
   const handleSaveEdit = () => {
@@ -157,19 +163,22 @@ export function JournalCard({ entry }: JournalCardProps) {
         </div>
       </div>
 
-      {/* Modal Detail / Edit / Hapus Jurnal */}
+      {/* Bottom Sheet / Modal Detail, Edit, Hapus Jurnal */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs sm:p-4 animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
           aria-label="Detail Jurnal"
           onClick={closeModal}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-white dark:bg-card border border-slate-100 dark:border-border shadow-2xl p-5 space-y-4 max-h-[85vh] overflow-y-auto"
+            className="w-full max-w-lg sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-card border-t sm:border border-slate-100 dark:border-border shadow-2xl p-5 pb-8 sm:pb-5 space-y-4 max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-2 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Mobile Drag Handle */}
+            <div className="mx-auto w-10 h-1 rounded-full bg-slate-200 dark:bg-slate-700 sm:hidden" />
+
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-border pb-3">
               <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
                 <CalendarDays className="h-4 w-4 text-indigo-500" />
@@ -252,7 +261,7 @@ export function JournalCard({ entry }: JournalCardProps) {
                   <Button
                     type="button"
                     size="sm"
-                    disabled={isPending}
+                    disabled={isPending || draftContent.trim().length < 10 || draftContent.trim() === entry.contentRaw.trim()}
                     onClick={handleSaveEdit}
                     className="bg-indigo-600 hover:bg-indigo-700 text-white"
                   >

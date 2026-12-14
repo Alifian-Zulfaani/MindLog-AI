@@ -1,13 +1,15 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { subDays } from "date-fns";
 import { and, desc, eq, gte } from "drizzle-orm";
-import { BarChart3, BookOpen, Flame, Smile, Tag } from "lucide-react";
+import { BarChart3, BookOpen, Flame, PenLine, Smile, Tag } from "lucide-react";
 import { db } from "@/db";
 import { entries } from "@/db/schema";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { computeMoodStats } from "@/lib/helpers/mood";
 import { MoodChart } from "@/components/features/MoodChart";
 import { ReportAiSummary } from "@/components/features/ReportAiSummary";
+import { Button } from "@/components/ui/button";
 
 export default async function ReportPage() {
   const user = await getCurrentUser();
@@ -89,7 +91,18 @@ export default async function ReportPage() {
       <section className="p-5 rounded-3xl bg-white dark:bg-card border border-slate-100 dark:border-border shadow-sm space-y-3">
         <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Distribusi Mood</h2>
         {stats.analyzedCount === 0 ? (
-          <p className="text-xs text-slate-400">Belum ada jurnal yang dianalisis untuk dihitung distribusinya.</p>
+          <div className="space-y-3">
+            <p className="text-xs text-slate-400">
+              Belum ada jurnal yang dianalisis untuk dihitung distribusinya.
+            </p>
+            {stats.totalEntries === 0 && (
+              <Button asChild size="sm" className="rounded-full bg-indigo-600 hover:bg-indigo-700 text-white">
+                <Link href="/dashboard">
+                  <PenLine className="mr-1.5 h-3.5 w-3.5" /> Tulis Jurnal Pertama
+                </Link>
+              </Button>
+            )}
+          </div>
         ) : (
           <div className="space-y-2.5 text-xs">
             <div>

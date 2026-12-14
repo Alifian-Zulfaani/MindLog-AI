@@ -25,7 +25,7 @@ export function BottomNav() {
       icon: BarChart2,
     },
     {
-      name: "Profile",
+      name: "Profil",
       href: "/profile",
       icon: User,
     },
@@ -33,19 +33,19 @@ export function BottomNav() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-lg z-50 bg-white/90 dark:bg-card/90 backdrop-blur-md border-t border-slate-200 dark:border-border pb-safe">
-      <div className="max-w-lg mx-auto px-6 py-2 pb-4 sm:pb-2 flex justify-between items-center">
+      <div className="max-w-lg mx-auto px-6 py-2 pb-3 sm:pb-2 flex justify-between items-center">
         {navItems.map((item) => {
           const Icon = item.icon;
-          // Exact match for dashboard, startswith for others if they have subpages
-          const isActive = pathname === item.href;
-          
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+
           return (
             <Link
               key={item.name}
               href={item.href}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 min-w-[64px] transition-colors",
-                isActive ? "text-indigo-600" : "text-slate-400 hover:text-slate-600"
+                "flex flex-col items-center justify-center gap-1 min-w-[64px] transition-all active:scale-95",
+                isActive ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               )}
             >
               <div

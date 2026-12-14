@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 interface ProfileClientProps {
   email: string;
   initialFullName: string;
+  joinedAt: string | null;
   totalEntries: number;
   averageMood: number | null;
 }
@@ -17,6 +18,7 @@ interface ProfileClientProps {
 export function ProfileClient({
   email,
   initialFullName,
+  joinedAt,
   totalEntries,
   averageMood,
 }: ProfileClientProps) {
@@ -24,12 +26,21 @@ export function ProfileClient({
   const [fullName, setFullName] = useState(initialFullName);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [isDark, setIsDark] = useState(false);
+  const [joinedLabel, setJoinedLabel] = useState("");
   const [isSaving, startSaving] = useTransition();
   const [isExporting, startExporting] = useTransition();
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains("dark"));
-  }, []);
+    if (joinedAt) {
+      const d = new Date(joinedAt);
+      if (!Number.isNaN(d.getTime())) {
+        setJoinedLabel(
+          d.toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+        );
+      }
+    }
+  }, [joinedAt]);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
@@ -97,6 +108,9 @@ export function ProfileClient({
           {displayName}
         </h1>
         <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">{email}</p>
+        {joinedLabel && (
+          <p className="text-[11px] text-slate-400 mt-1">Bergabung sejak {joinedLabel}</p>
+        )}
 
         {/* Mini Stats */}
         <div className="mt-4 grid grid-cols-2 gap-3 w-full max-w-xs">
@@ -177,6 +191,8 @@ export function ProfileClient({
         {/* Toggle Tema */}
         <button
           type="button"
+          role="switch"
+          aria-checked={isDark}
           onClick={toggleTheme}
           className="w-full p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors text-left"
         >
@@ -184,10 +200,23 @@ export function ProfileClient({
             <div className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl">
               {isDark ? <Sun className="h-5 w-5 text-amber-400" /> : <Moon className="h-5 w-5" />}
             </div>
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Tema Tampilan</span>
+            <div>
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200 block">
+                Tema Tampilan
+              </span>
+              <span className="text-xs text-slate-400">{isDark ? "Mode Gelap" : "Mode Terang"}</span>
+            </div>
           </div>
-          <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-            {isDark ? "Gelap" : "Terang"}
+          <span
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+              isDark ? "bg-indigo-600" : "bg-slate-300 dark:bg-slate-700"
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                isDark ? "translate-x-5.5" : "translate-x-0.5"
+              }`}
+            />
           </span>
         </button>
 

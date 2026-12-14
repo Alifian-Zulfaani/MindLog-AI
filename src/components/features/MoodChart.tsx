@@ -93,7 +93,7 @@ export function MoodChart({ data, entries, days = 7 }: MoodChartProps) {
           <CartesianGrid
             strokeDasharray="3 3"
             vertical={false}
-            stroke="#f1f5f9"
+            className="stroke-slate-100 dark:stroke-slate-800"
           />
 
           <XAxis

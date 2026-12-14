@@ -27,6 +27,7 @@ export default async function ProfilePage() {
       <ProfileClient
         email={user.email ?? ""}
         initialFullName={fullName}
+        joinedAt={user.created_at ?? null}
         totalEntries={stats.totalEntries}
         averageMood={stats.averageMood}
       />

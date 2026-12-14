@@ -6,5 +6,5 @@ export default async function ChatPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  return <ChatInterface />;
+  return <ChatInterface userId={user.id} />;
 }
