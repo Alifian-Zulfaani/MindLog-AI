@@ -53,7 +53,7 @@ export function JournalCard({ entry }: JournalCardProps) {
           </div>
         ) : (
           <div className="w-full">
-            <AnalyzeButton id={entry.id} content={entry.contentRaw} />
+            <AnalyzeButton id={entry.id} />
           </div>
         )}
       </div>

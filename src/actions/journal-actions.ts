@@ -7,7 +7,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 const journalSchema = z.object({
-  content: z.string().min(10, { message: "Cerita dong, minimal 10 karakter ya!" }),
+  content: z
+    .string()
+    .trim()
+    .min(10, { message: "Cerita dong, minimal 10 karakter ya!" })
+    .max(5000, { message: "Cerita terlalu panjang, maksimal 5000 karakter ya!" }),
 });
 
 export type JournalState = {
@@ -16,7 +20,7 @@ export type JournalState = {
 };
 
 // Fungsi untuk membuat entri jurnal baru
-export async function createEntry(prevState: JournalState, formData: FormData) {
+export async function createEntry(_prevState: JournalState, formData: FormData): Promise<JournalState> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 

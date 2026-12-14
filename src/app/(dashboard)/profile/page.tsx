@@ -15,7 +15,7 @@ export default async function ProfilePage() {
         {/* Profile Info Section */}
         <section className="flex flex-col items-center text-center relative z-10">
           <div className="h-24 w-24 rounded-full bg-linear-to-tr from-indigo-500 to-purple-500 text-white font-bold text-4xl shadow-xl flex items-center justify-center mb-4 ring-4 ring-white">
-            {user.email?.charAt(0).toUpperCase()}
+            {user.email?.charAt(0).toUpperCase() || "U"}
           </div>
           <h1 className="text-2xl font-extrabold text-slate-800 tracking-tight">Profil Kamu</h1>
           <p className="text-sm font-medium text-slate-500 mt-1">{user.email}</p>

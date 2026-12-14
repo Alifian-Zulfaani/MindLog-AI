@@ -1,21 +1,28 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
+function getSafeRedirectPath(nextParam: string | null): string {
+  if (!nextParam) return '/dashboard';
+  // Hanya izinkan path internal yang diawali tepat satu '/' (tolak '//evil.com' atau '/\evil.com')
+  if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.startsWith('/\\')) {
+    return nextParam;
+  }
+  return '/dashboard';
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = searchParams.get('next') ?? '/dashboard';
+  const next = getSafeRedirectPath(searchParams.get('next'));
 
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    
+
     if (!error) {
-      // Jika sukses tukar code, redirect ke dashboard
       return NextResponse.redirect(`${origin}${next}`);
     }
   }
 
-  // Jika error, kembalikan ke login dengan pesan error
   return NextResponse.redirect(`${origin}/auth/auth-code-error`);
 }

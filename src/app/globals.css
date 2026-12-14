@@ -124,6 +124,11 @@
   }
 }
 
+/* Custom Utility untuk safe area mobile */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 /* Custom Scrollbar biar cantik */
 ::-webkit-scrollbar {
   width: 6px;

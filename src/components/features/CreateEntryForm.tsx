@@ -1,45 +1,52 @@
 'use client'
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import { createEntry } from "@/actions/journal-actions";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { createEntry, type JournalState } from "@/actions/journal-actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Send, CheckCircle2 } from "lucide-react";
 
-const initialState = {
+const initialState: JournalState = {
   message: "",
   success: false,
 };
 
 export function CreateEntryForm() {
-  const [state, formAction, isPending] = useActionState(createEntry, initialState);
+  const [state, setState] = useState<JournalState>(initialState);
+  const [isPending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
-  // Track submission count untuk mencegah double-trigger useEffect
-  const lastSuccessRef = useRef(0);
 
   useEffect(() => {
-    if (state.success) {
-      // Hanya trigger jika ini submission baru (bukan re-render)
-      const now = Date.now();
-      if (now - lastSuccessRef.current < 500) return;
-      lastSuccessRef.current = now;
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
-      setShowSuccess(true);
-      formRef.current?.reset();
-      
-      const timer = setTimeout(() => {
-        setShowSuccess(false);
-      }, 3000);
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
 
-      return () => clearTimeout(timer);
-    }
-  }, [state]);
+    startTransition(async () => {
+      const res = await createEntry(initialState, formData);
+      setState(res);
+
+      if (res.success) {
+        formRef.current?.reset();
+        setShowSuccess(true);
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
+          setShowSuccess(false);
+        }, 3000);
+      }
+    });
+  };
 
   return (
-    <form 
-      ref={formRef} 
-      action={formAction} 
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
       className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 relative overflow-hidden group focus-within:ring-2 focus-within:ring-indigo-100 transition-all"
     >
       {/* Overlay Sukses (Muncul 3 Detik) */}
@@ -51,25 +58,27 @@ export function CreateEntryForm() {
       )}
 
       <div className="relative">
-        <Textarea 
-          name="content" 
-          placeholder="Apa yang ada di pikiranmu saat ini?" 
+        <Textarea
+          name="content"
+          placeholder="Apa yang ada di pikiranmu saat ini?"
           className="min-h-25 border-none shadow-none resize-none p-0 text-base focus-visible:ring-0 placeholder:text-slate-400 bg-transparent"
           required
-          disabled={showSuccess} 
+          minLength={10}
+          maxLength={5000}
+          disabled={showSuccess}
         />
       </div>
-      
+
       {/* Tombol & Error Message */}
       <div className="flex justify-between items-center mt-3 pt-2 border-t border-slate-50">
-         <div className="text-xs text-slate-400">
-           {state.message && !state.success && (
+        <div className="text-xs text-slate-400">
+          {state.message && !state.success && (
             <span className="text-red-500">{state.message}</span>
           )}
         </div>
 
-        <Button 
-          type="submit" 
+        <Button
+          type="submit"
           disabled={isPending || showSuccess}
           size="sm"
           className="rounded-full bg-indigo-600 hover:bg-indigo-700 text-white px-6 transition-all"

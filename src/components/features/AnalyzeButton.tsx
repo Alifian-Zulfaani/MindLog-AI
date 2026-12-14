@@ -5,16 +5,16 @@ import { Button } from "@/components/ui/button";
 import { analyzeEntry } from "@/actions/ai-actions";
 import { Sparkles, Loader2 } from "lucide-react";
 
-export function AnalyzeButton({ id, content }: { id: string, content: string }) {
+export function AnalyzeButton({ id }: { id: string }) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   const handleAnalyze = async () => {
     setLoading(true);
     setErrorMsg("");
-    
-    const res = await analyzeEntry(id, content);
-    
+
+    const res = await analyzeEntry(id);
+
     if (!res.success) {
       setErrorMsg(res.error || "Gagal");
     }

@@ -1,8 +1,12 @@
 // check-models.js
 const https = require("https");
 
-// 🔴 PASTE API KEY KAMU DI SINI (Pastikan ini key dari AI Studio)
-const API_KEY = process.env.GOOGLE_API_KEY || "";
+const API_KEY = process.env.GOOGLE_AI_API_KEY || process.env.GOOGLE_API_KEY || "";
+
+if (!API_KEY) {
+  console.error("❌ Env GOOGLE_AI_API_KEY belum diset.");
+  process.exit(1);
+}
 
 const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${API_KEY}`;
 
