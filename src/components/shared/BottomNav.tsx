@@ -32,7 +32,7 @@ export function BottomNav() {
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-lg z-50 bg-white/90 backdrop-blur-md border-t border-slate-200 pb-safe">
+    <nav className="fixed bottom-0 left-0 right-0 mx-auto w-full max-w-lg z-50 bg-white/90 dark:bg-card/90 backdrop-blur-md border-t border-slate-200 dark:border-border pb-safe">
       <div className="max-w-lg mx-auto px-6 py-2 pb-4 sm:pb-2 flex justify-between items-center">
         {navItems.map((item) => {
           const Icon = item.icon;

@@ -23,9 +23,25 @@ export type MoodAnalysis = {
 // Chart Types
 // ========================================
 
-/** Data point untuk grafik mood mingguan */
+/** Data point untuk grafik mood */
 export type ChartDataPoint = {
   date: string;
-  score: number;
+  score: number | null;
   fullDate: string;
+  entryCount: number;
+};
+
+// ========================================
+// Chat & Report Types
+// ========================================
+
+export type ChatMessage = {
+  role: "user" | "model";
+  content: string;
+};
+
+export type MoodReportSummary = {
+  overview: string;
+  pattern: string;
+  recommendation: string;
 };

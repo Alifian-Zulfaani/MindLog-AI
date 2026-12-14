@@ -1,6 +1,8 @@
 'use server'
 
 import { createClient } from "@/lib/supabase/server";
+import { profileSchema } from "@/lib/validations/journal";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -46,4 +48,32 @@ export async function signOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+export async function updateProfileAction(fullName: string) {
+  const parsed = profileSchema.safeParse({ fullName });
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: parsed.error.flatten().fieldErrors.fullName?.[0] ?? "Nama tidak valid.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, message: "Sesi berakhir. Silakan login kembali." };
+  }
+
+  const { error } = await supabase.auth.updateUser({
+    data: { full_name: parsed.data.fullName },
+  });
+
+  if (error) {
+    return { success: false, message: error.message };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/dashboard");
+  return { success: true, message: "Profil berhasil diperbarui." };
 }

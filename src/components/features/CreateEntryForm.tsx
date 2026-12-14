@@ -14,6 +14,7 @@ const initialState: JournalState = {
 export function CreateEntryForm() {
   const [state, setState] = useState<JournalState>(initialState);
   const [isPending, startTransition] = useTransition();
+  const [contentLength, setContentLength] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -34,6 +35,7 @@ export function CreateEntryForm() {
 
       if (res.success) {
         formRef.current?.reset();
+        setContentLength(0);
         setShowSuccess(true);
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => {
@@ -47,11 +49,11 @@ export function CreateEntryForm() {
     <form
       ref={formRef}
       onSubmit={handleSubmit}
-      className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 relative overflow-hidden group focus-within:ring-2 focus-within:ring-indigo-100 transition-all"
+      className="bg-white dark:bg-card p-4 rounded-2xl shadow-sm border border-slate-100 dark:border-border relative overflow-hidden group focus-within:ring-2 focus-within:ring-indigo-100 dark:focus-within:ring-indigo-900/40 transition-all"
     >
       {/* Overlay Sukses (Muncul 3 Detik) */}
       {showSuccess && (
-        <div className="absolute inset-0 bg-white/95 z-20 flex flex-col items-center justify-center text-green-600 animate-in fade-in zoom-in duration-300">
+        <div className="absolute inset-0 bg-white/95 dark:bg-card/95 z-20 flex flex-col items-center justify-center text-green-600 animate-in fade-in zoom-in duration-300">
           <CheckCircle2 className="h-8 w-8 mb-2" />
           <p className="font-semibold text-sm">Jurnal Tersimpan!</p>
         </div>
@@ -66,14 +68,21 @@ export function CreateEntryForm() {
           minLength={10}
           maxLength={5000}
           disabled={showSuccess}
+          onChange={(e) => setContentLength(e.target.value.trim().length)}
         />
       </div>
 
       {/* Tombol & Error Message */}
-      <div className="flex justify-between items-center mt-3 pt-2 border-t border-slate-50">
+      <div className="flex justify-between items-center mt-3 pt-2 border-t border-slate-50 dark:border-border/60 gap-2">
         <div className="text-xs text-slate-400">
-          {state.message && !state.success && (
+          {state.message && !state.success ? (
             <span className="text-red-500">{state.message}</span>
+          ) : (
+            <span>
+              {contentLength < 10
+                ? `Minimal 10 karakter (${contentLength}/10)`
+                : `${contentLength}/5000 karakter`}
+            </span>
           )}
         </div>
 
