@@ -1,8 +1,23 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { Check, Download, Loader2, LogOut, Moon, Pencil, Sun, User } from "lucide-react";
-import { signOutAction, updateProfileAction } from "@/actions/auth-actions";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import {
+  Check,
+  Download,
+  KeyRound,
+  Loader2,
+  LogOut,
+  Moon,
+  Pencil,
+  Sun,
+  User,
+} from "lucide-react";
+import {
+  signOutAction,
+  updatePasswordAction,
+  updateProfileAction,
+  type AuthState,
+} from "@/actions/auth-actions";
 import { exportUserEntries } from "@/actions/journal-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,34 +25,48 @@ import { Input } from "@/components/ui/input";
 interface ProfileClientProps {
   email: string;
   initialFullName: string;
+  initialUsername: string;
   joinedAt: string | null;
   totalEntries: number;
   averageMood: number | null;
 }
 
+const initialPasswordState: AuthState = {
+  success: false,
+  message: "",
+};
+
 export function ProfileClient({
   email,
   initialFullName,
+  initialUsername,
   joinedAt,
   totalEntries,
   averageMood,
 }: ProfileClientProps) {
-  const [editingName, setEditingName] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editingPassword, setEditingPassword] = useState(false);
   const [fullName, setFullName] = useState(initialFullName);
-  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [username, setUsername] = useState(initialUsername);
+  const [statusMessage, setStatusMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [isDark, setIsDark] = useState(false);
   const [joinedLabel, setJoinedLabel] = useState("");
   const [isSaving, startSaving] = useTransition();
   const [isExporting, startExporting] = useTransition();
+  const [pwState, pwAction, isPwPending] = useActionState(
+    updatePasswordAction,
+    initialPasswordState
+  );
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains("dark"));
     if (joinedAt) {
       const d = new Date(joinedAt);
       if (!Number.isNaN(d.getTime())) {
-        setJoinedLabel(
-          d.toLocaleDateString("id-ID", { month: "long", year: "numeric" })
-        );
+        setJoinedLabel(d.toLocaleDateString("id-ID", { month: "long", year: "numeric" }));
       }
     }
   }, [joinedAt]);
@@ -53,16 +82,19 @@ export function ProfileClient({
     }
   };
 
-  const handleSaveName = (e: React.FormEvent) => {
+  const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMessage(null);
     startSaving(async () => {
-      const res = await updateProfileAction(fullName);
+      const res = await updateProfileAction(fullName, username);
       setStatusMessage({
         type: res.success ? "success" : "error",
         text: res.message,
       });
-      if (res.success) setEditingName(false);
+      if (res.success) {
+        setUsername((u) => u.trim().toLowerCase());
+        setEditingProfile(false);
+      }
     });
   };
 
@@ -95,7 +127,7 @@ export function ProfileClient({
   };
 
   const displayName = fullName.trim() || "Profil Kamu";
-  const initialChar = (fullName.trim() || email).charAt(0).toUpperCase() || "U";
+  const initialChar = (fullName.trim() || username.trim() || email).charAt(0).toUpperCase() || "U";
 
   return (
     <main className="px-4 pt-6 pb-6 space-y-6 animate-in fade-in duration-500 slide-in-from-bottom-4 flex-1">
@@ -107,6 +139,11 @@ export function ProfileClient({
         <h1 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight">
           {displayName}
         </h1>
+        {username.trim() && (
+          <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">
+            @{username.trim().toLowerCase()}
+          </p>
+        )}
         <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">{email}</p>
         {joinedLabel && (
           <p className="text-[11px] text-slate-400 mt-1">Bergabung sejak {joinedLabel}</p>
@@ -141,7 +178,7 @@ export function ProfileClient({
 
       {/* Interactive Settings List */}
       <section className="bg-white dark:bg-card rounded-3xl border border-slate-100 dark:border-border shadow-sm overflow-hidden divide-y divide-slate-50 dark:divide-border">
-        {/* Edit Nama */}
+        {/* Edit Nama & Username */}
         <div className="p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -149,41 +186,145 @@ export function ProfileClient({
                 <User className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nama Tampilan</p>
-                <p className="text-xs text-slate-400">{fullName.trim() || "Belum diatur"}</p>
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  Nama &amp; Username
+                </p>
+                <p className="text-xs text-slate-400">
+                  {fullName.trim() || "Belum diatur"}
+                  {username.trim() ? ` · @${username.trim().toLowerCase()}` : " · belum ada username"}
+                </p>
               </div>
             </div>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setEditingName((v) => !v)}
+              onClick={() => setEditingProfile((v) => !v)}
               className="text-xs text-indigo-600 dark:text-indigo-400"
             >
-              <Pencil className="h-3.5 w-3.5 mr-1" /> {editingName ? "Tutup" : "Ubah"}
+              <Pencil className="h-3.5 w-3.5 mr-1" /> {editingProfile ? "Tutup" : "Ubah"}
             </Button>
           </div>
 
-          {editingName && (
-            <form onSubmit={handleSaveName} className="flex items-center gap-2 pt-1">
+          {editingProfile && (
+            <form onSubmit={handleSaveProfile} className="space-y-2.5 pt-1">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Nama Tampilan
+                </label>
+                <Input
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Nama panggilan kamu"
+                  minLength={2}
+                  maxLength={60}
+                  required
+                  disabled={isSaving}
+                  className="h-9 text-sm rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                  Username (untuk login cepat tanpa email)
+                </label>
+                <Input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="alifian_99"
+                  pattern="[A-Za-z0-9_]{3,24}"
+                  title="3-24 karakter: huruf, angka, atau underscore (_)"
+                  minLength={3}
+                  maxLength={24}
+                  disabled={isSaving}
+                  className="h-9 text-sm rounded-xl"
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isSaving}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl"
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Check className="h-4 w-4 mr-1" /> Simpan
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Atur / Ubah Password */}
+        <div className="p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 rounded-xl">
+                <KeyRound className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Password Akun</p>
+                <p className="text-xs text-slate-400">
+                  Atur atau ganti password untuk login langsung
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditingPassword((v) => !v)}
+              className="text-xs text-indigo-600 dark:text-indigo-400"
+            >
+              {editingPassword ? "Tutup" : "Atur"}
+            </Button>
+          </div>
+
+          {editingPassword && (
+            <form action={pwAction} className="space-y-2.5 pt-1">
               <Input
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Nama panggilan kamu"
-                minLength={2}
-                maxLength={60}
+                name="password"
+                type="password"
+                placeholder="Password baru (min. 8 karakter)"
+                minLength={8}
+                maxLength={72}
                 required
-                disabled={isSaving}
+                disabled={isPwPending}
                 className="h-9 text-sm rounded-xl"
               />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isSaving}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl"
-              >
-                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-              </Button>
+              <Input
+                name="confirmPassword"
+                type="password"
+                placeholder="Konfirmasi password baru"
+                minLength={8}
+                maxLength={72}
+                required
+                disabled={isPwPending}
+                className="h-9 text-sm rounded-xl"
+              />
+              {pwState.message && (
+                <p
+                  className={`text-xs ${
+                    pwState.success ? "text-green-600 dark:text-green-400" : "text-red-500"
+                  }`}
+                >
+                  {pwState.message}
+                </p>
+              )}
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isPwPending}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl"
+                >
+                  {isPwPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Simpan Password"}
+                </Button>
+              </div>
             </form>
           )}
         </div>

@@ -22,7 +22,7 @@
   3. **AI 30-Day Report Summary** — Ringkasan on-demand dari hingga 25 entri selama 30 hari terakhir (`gemini-4-hydrogen` → `gemini-3.5-flash-lite` → `gemini-flash-latest`).
 - **📊 Grafik & Laporan Mood (Timezone-Aware)** — Grafik tren mingguan (7 hari) dan bulanan (30 hari) dihitung sesuai timezone lokal browser pengguna, lengkap dengan rata-rata skor, distribusi mood (Positif/Netral/Berat), dan label emosi terbanyak.
 - **👤 Profil, Tema & Ekspor Data** — Ubah nama tampilan, ganti tema Terang/Gelap (persisten di `localStorage`), dan unduh cadangan seluruh jurnal dalam format JSON.
-- **🔐 Secure & Private** — Supabase Magic Link Auth dengan proteksi *middleware*, validasi *open-redirect* pada callback, dan verifikasi kepemilikan `userId` di seluruh Server Actions.
+- **🔐 Secure & Private (Flexible Auth)** — Mendukung login **Email/Username + Password**, pendaftaran akun baru, fitur **Lupa & Reset Password**, serta **Magic Link** sebagai opsi masuk tanpa password. Dilengkapi proteksi *middleware*, validasi *open-redirect* pada callback, dan verifikasi kepemilikan `userId` di seluruh Server Actions.
 
 ---
 
@@ -31,10 +31,13 @@
 Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Server Actions ([src/actions/ai-actions.ts](src/actions/ai-actions.ts)) dan helper fallback ([src/lib/ai/gemini.ts](src/lib/ai/gemini.ts)) agar API key tidak pernah terekspos ke browser, seluruh data konteks diambil langsung dari database milik user yang terautentikasi, dan model otomatis berpindah ke fallback saat terkena error `429` (rate limit), `503` (high demand), atau `404` (model unavailable).
 
 ### 1. Autentikasi & Proteksi Sesi
-1. User memasukkan email di `/login` → Server Action `login` ([src/actions/auth-actions.ts](src/actions/auth-actions.ts)) memvalidasi email dengan Zod dan memanggil `supabase.auth.signInWithOtp` dengan `emailRedirectTo` ke `/auth/callback`.
-2. Saat link diklik, [src/app/auth/callback/route.ts](src/app/auth/callback/route.ts) menukar `code` PKCE menjadi session cookie lalu memvalidasi parameter `next` lewat `getSafeRedirectPath()` agar tidak terjadi *open redirect*. Jika gagal, user diarahkan ke `/auth/auth-code-error`.
-3. [middleware.ts](src/middleware.ts) me-refresh sesi pada setiap request dan mengarahkan user yang belum login ke `/login`.
-4. Di Server Components, `getCurrentUser()` ([src/lib/supabase/server.ts](src/lib/supabase/server.ts)) dibungkus `React.cache()` agar pengecekan user tidak dipanggil berulang kali dalam satu request lifecycle.
+1. **Login Utama (Email/Username + Password)**: `loginWithPassword` ([src/actions/auth-actions.ts](src/actions/auth-actions.ts)) menerima email atau username. Jika input berupa username, server mencari email terkait di tabel `profiles` ([src/db/schema.ts](src/db/schema.ts)), lalu memanggil `supabase.auth.signInWithPassword`.
+2. **Daftar Akun Baru**: `registerWithPassword` memvalidasi nama, username unik, email, dan password (`min 8` karakter), membuat akun via `supabase.auth.signUp`, dan menyimpan baris di tabel `profiles`.
+3. **Lupa & Reset Password**: `requestPasswordReset` mengirim tautan reset menuju `/auth/callback?next=/auth/reset-password`. Setelah sesi diverifikasi di callback, halaman [src/app/auth/reset-password/page.tsx](src/app/auth/reset-password/page.tsx) memanggil `updatePasswordAction` (`supabase.auth.updateUser({ password })`). User juga dapat mengatur atau mengganti password langsung dari halaman `/profile`.
+4. **Magic Link (Opsi Tambahan)**: User tetap bisa memilih opsi *"Masuk dengan Magic Link"* (`login` → `supabase.auth.signInWithOtp`) bila tidak ingin memakai password.
+5. Saat callback diklik, [src/app/auth/callback/route.ts](src/app/auth/callback/route.ts) menukar `code` PKCE menjadi session cookie lalu memvalidasi parameter `next` lewat `getSafeRedirectPath()` agar tidak terjadi *open redirect*. Jika gagal, user diarahkan ke `/auth/auth-code-error`.
+6. [middleware.ts](src/middleware.ts) me-refresh sesi pada setiap request dan mengarahkan user yang belum login ke `/login`.
+7. Di Server Components, `getCurrentUser()` ([src/lib/supabase/server.ts](src/lib/supabase/server.ts)) dibungkus `React.cache()` agar pengecekan user tidak dipanggil berulang kali dalam satu request lifecycle.
 
 ### 2. Journaling (Create, Read, Update, Delete & Export)
 - **Create (`createEntry`)**: Form di [CreateEntryForm.tsx](src/components/features/CreateEntryForm.tsx) mengirim teks ke `createEntry` ([src/actions/journal-actions.ts](src/actions/journal-actions.ts)), divalidasi dengan `journalSchema` (`.trim()`, `min(10)`, `max(5000)`), disimpan ke tabel `entries`, lalu melakukan `revalidatePath("/dashboard")` dan `revalidatePath("/report")`.
@@ -123,7 +126,8 @@ mindlog-ai/
 │   │   │   └── loading.tsx        # Loading skeleton
 │   │   ├── auth/
 │   │   │   ├── auth-code-error/   # Halaman fallback jika Magic Link gagal/kedaluwarsa
-│   │   │   └── callback/          # PKCE auth callback handler
+│   │   │   ├── callback/          # PKCE auth callback handler
+│   │   │   └── reset-password/    # Halaman atur password baru dari tautan reset
 │   │   ├── globals.css            # Tailwind CSS v4 + dark mode tokens + @utility pb-safe
 │   │   ├── layout.tsx             # Root layout + theme bootstrapper
 │   │   ├── not-found.tsx          # Halaman 404 kustom
@@ -140,7 +144,9 @@ mindlog-ai/
 │   │   ├── ai/gemini.ts           # Konfigurasi model primary/fallback & retry helper (+ unit test)
 │   │   ├── helpers/mood.ts        # Helper style, emoji, prepareChartData, computeMoodStats (+ unit test)
 │   │   ├── supabase/server.ts     # Supabase SSR client + getCurrentUser (React.cache)
-│   │   ├── validations/journal.ts # Schema Zod terpusat (+ unit test)
+│   │   ├── validations/
+│   │   │   ├── auth.ts            # Schema validasi username, password, register, reset (+ unit test)
+│   │   │   └── journal.ts         # Schema validasi jurnal & profil (+ unit test)
 │   │   └── utils.ts
 │   └── types/index.ts             # Shared TypeScript types
 ├── middleware.ts                  # Route protection & Supabase session refresh
@@ -177,9 +183,9 @@ mindlog-ai/
    ```
 
 3. **Konfigurasi Supabase Auth**
-   - Masuk ke **Supabase Dashboard → Authentication → URL Configuration**.
-   - Tambahkan `http://localhost:3000/**` ke daftar **Redirect URLs** (dan URL production saat deploy).
-   - Pastikan **Row Level Security (RLS)** aktif pada tabel `entries` di Supabase.
+   - Masuk ke **Supabase Dashboard → Authentication → Providers → Email** dan pastikan provider **Email** aktif (Email + Password).
+   - Masuk ke **Supabase Dashboard → Authentication → URL Configuration**, lalu tambahkan `http://localhost:3000/**` ke daftar **Redirect URLs** (dan URL production saat deploy).
+   - Pastikan **Row Level Security (RLS)** aktif pada tabel `entries` dan `profiles` di Supabase.
 
 4. **Sinkronisasi Schema Database**
 

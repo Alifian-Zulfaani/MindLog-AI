@@ -1,5 +1,15 @@
 import { pgTable, uuid, text, integer, timestamp, index } from "drizzle-orm/pg-core";
 
+// Tabel Profiles (Metadata username & email untuk login via username + password)
+export const profiles = pgTable("profiles", {
+  id: uuid("id").primaryKey(), // Sinkron dengan auth.users.id dari Supabase Auth
+  username: text("username").notNull().unique(),
+  email: text("email").notNull().unique(),
+  fullName: text("full_name"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // Tabel Entries (Jurnal)
 export const entries = pgTable(
   "entries",
@@ -17,7 +27,3 @@ export const entries = pgTable(
     index("entries_user_id_created_at_idx").on(table.userId, table.createdAt),
   ]
 );
-
-// Catatan: Untuk tahap awal, kita tidak buat tabel 'users' manual
-// karena kita akan 'nebeng' sistem Auth bawaan Supabase (tabel auth.users).
-// userId di atas adalah foreign key konseptual ke auth.users.

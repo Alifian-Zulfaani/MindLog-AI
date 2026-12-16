@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from 'next/server'
  */
 
 // Route yang tidak perlu auth check
-const PUBLIC_ROUTES = ['/login', '/auth/callback', '/auth/auth-code-error']
+const PUBLIC_ROUTES = ['/login', '/auth/callback', '/auth/auth-code-error', '/auth/reset-password']
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
