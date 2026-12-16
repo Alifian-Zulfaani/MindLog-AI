@@ -7,7 +7,7 @@
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test src/lib/helpers/mood.test.ts src/lib/validations/journal.test.ts"
+    "test": "node --import tsx --test src/lib/ai/gemini.test.ts src/lib/helpers/mood.test.ts src/lib/validations/journal.test.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

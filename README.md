@@ -5,7 +5,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript)
 ![Supabase](https://img.shields.io/badge/Supabase-Auth%20%26%20DB-green?style=flat-square&logo=supabase)
-![Gemini AI](https://img.shields.io/badge/AI-Gemini%202.5%20Flash-orange?style=flat-square&logo=google)
+![Gemini AI](https://img.shields.io/badge/AI-Gemini%204%20Hydrogen%20%2B%20Fallback-orange?style=flat-square&logo=google)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-38B2AC?style=flat-square&logo=tailwind-css)
 ![Drizzle ORM](https://img.shields.io/badge/ORM-Drizzle-C5F74F?style=flat-square&logo=drizzle)
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000?style=flat-square&logo=vercel)
@@ -16,10 +16,10 @@
 
 - **📱 Mobile-First Experience** — Antarmuka bersih dan fokus pada pengalaman mobile dengan *Top Navigation* dan *Bottom Navigation* (`Beranda`, `Chat AI`, `Laporan`, `Profile`).
 - **📝 Smart Journaling (CRUD Lengkap)** — Tulis catatan harian dengan validasi karakter (`10–5000` karakter), baca cerita lengkap lewat modal detail, edit catatan (otomatis mereset analisis AI lama agar bisa dianalisis ulang), dan hapus catatan dengan konfirmasi.
-- **🤖 3 Kemampuan AI Terintegrasi (Gemini 2.5 Flash)**:
-  1. **AI Mood Analysis** — Menganalisis satu entri jurnal menjadi skor mood (`1–10`), label emosi (`mood_label`), dan saran hangat singkat (`aiSummary`).
-  2. **AI Chat Reflection** — Ruang ngobrol multi-turn yang dapat menyertakan **5 jurnal terakhir** pengguna sebagai konteks percakapan.
-  3. **AI 30-Day Report Summary** — Ringkasan on-demand dari hingga 25 entri selama 30 hari terakhir (gambaran umum, pola emosi, dan langkah praktis).
+- **🤖 3 Kemampuan AI Terintegrasi (Gemini dengan Auto-Fallback)**:
+  1. **AI Mood Analysis** — Menganalisis satu entri jurnal menjadi skor mood (`1–10`), label emosi (`mood_label`), dan saran hangat singkat (`aiSummary`) menggunakan `gemini-3.5-flash-lite` dengan fallback otomatis ke `gemini-flash-latest`.
+  2. **AI Chat Reflection** — Ruang ngobrol multi-turn yang dapat menyertakan **5 jurnal terakhir** pengguna sebagai konteks percakapan (`gemini-4-hydrogen` → `gemini-3.5-flash-lite` → `gemini-flash-latest`).
+  3. **AI 30-Day Report Summary** — Ringkasan on-demand dari hingga 25 entri selama 30 hari terakhir (`gemini-4-hydrogen` → `gemini-3.5-flash-lite` → `gemini-flash-latest`).
 - **📊 Grafik & Laporan Mood (Timezone-Aware)** — Grafik tren mingguan (7 hari) dan bulanan (30 hari) dihitung sesuai timezone lokal browser pengguna, lengkap dengan rata-rata skor, distribusi mood (Positif/Netral/Berat), dan label emosi terbanyak.
 - **👤 Profil, Tema & Ekspor Data** — Ubah nama tampilan, ganti tema Terang/Gelap (persisten di `localStorage`), dan unduh cadangan seluruh jurnal dalam format JSON.
 - **🔐 Secure & Private** — Supabase Magic Link Auth dengan proteksi *middleware*, validasi *open-redirect* pada callback, dan verifikasi kepemilikan `userId` di seluruh Server Actions.
@@ -28,7 +28,7 @@
 
 ## ⚙️ Cara Kerja Fitur & Alur Konteks AI
 
-Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Server Actions ([src/actions/ai-actions.ts](src/actions/ai-actions.ts)) agar `GOOGLE_AI_API_KEY` tidak pernah terekspos ke browser dan seluruh data konteks diambil langsung dari database milik user yang terautentikasi.
+Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Server Actions ([src/actions/ai-actions.ts](src/actions/ai-actions.ts)) dan helper fallback ([src/lib/ai/gemini.ts](src/lib/ai/gemini.ts)) agar API key tidak pernah terekspos ke browser, seluruh data konteks diambil langsung dari database milik user yang terautentikasi, dan model otomatis berpindah ke fallback saat terkena error `429` (rate limit), `503` (high demand), atau `404` (model unavailable).
 
 ### 1. Autentikasi & Proteksi Sesi
 1. User memasukkan email di `/login` → Server Action `login` ([src/actions/auth-actions.ts](src/actions/auth-actions.ts)) memvalidasi email dengan Zod dan memanggil `supabase.auth.signInWithOtp` dengan `emailRedirectTo` ke `/auth/callback`.
@@ -51,7 +51,7 @@ Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Se
    ├─ 1. Validasi UUID & cek sesi user (supabase.auth.getUser)
    ├─ 2. Ambil contentRaw langsung dari DB (WHERE id = entryId AND user_id = user.id)
    ├─ 3. Pisahkan instruksi sistem (`systemInstruction`) dari data jurnal user
-   ├─ 4. Panggil Gemini 2.5 Flash dengan `responseMimeType: "application/json"`
+   ├─ 4. Panggil `runWithModelFallback` (`gemini-3.5-flash-lite` → `gemini-flash-latest`) dengan `responseMimeType: "application/json"`
    ├─ 5. Validasi output dengan Zod + bulatkan mood_score (1-10)
    └─ 6. Update kolom moodScore, moodLabel, aiSummary di DB + revalidatePath
 ```
@@ -76,7 +76,7 @@ Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Se
 
 ### 5. Cara Kerja AI #3 — Ringkasan Laporan 30 Hari (`generateMoodReportSummary`)
 - Dipicu secara **on-demand** saat pengguna menekan tombol *"Buat Ringkasan"* di halaman `/report` ([ReportAiSummary.tsx](src/components/features/ReportAiSummary.tsx)) agar tidak menghabiskan kuota API setiap kali halaman dibuka.
-- Server Action mengambil hingga **25 jurnal** dalam 30 hari terakhir (maks 250 karakter/entri), mengirimkannya ke Gemini 2.5 Flash dengan `responseMimeType: "application/json"`, lalu memvalidasi hasil terstruktur: `overview`, `pattern`, dan `recommendation`.
+- Server Action mengambil hingga **25 jurnal** dalam 30 hari terakhir (maks 250 karakter/entri), mengirimkannya melalui `runWithModelFallback` (`gemini-4-hydrogen` → `gemini-3.5-flash-lite` → `gemini-flash-latest`) dengan `responseMimeType: "application/json"`, lalu memvalidasi hasil terstruktur: `overview`, `pattern`, dan `recommendation`.
 
 ### 6. Grafik Mood & Timezone Lokal
 - Server hanya mengirim timestamp ISO + `moodScore` ke client component [MoodChart.tsx](src/components/features/MoodChart.tsx) dan [WeeklyMoodCard.tsx](src/components/features/WeeklyMoodCard.tsx).
@@ -93,7 +93,7 @@ Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Se
 | **Language** | TypeScript 5 |
 | **Database & Auth** | [Supabase](https://supabase.com/) (PostgreSQL + Magic Link Auth) |
 | **ORM** | [Drizzle ORM](https://orm.drizzle.team/) |
-| **AI Model** | [Google Gemini 2.5 Flash](https://ai.google.dev/) (`@google/generative-ai`) |
+| **AI Model** | [Google Gemini](https://ai.google.dev/) (`gemini-4-hydrogen` + `gemini-3.5-flash-lite` fallback) |
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
 | **Charts** | [Recharts](https://recharts.org/) |
 | **Validation** | [Zod](https://zod.dev/) |
@@ -137,6 +137,7 @@ mindlog-ai/
 │   │   ├── index.ts               # Drizzle + Postgres singleton connection
 │   │   └── schema.ts              # Tabel entries + index (user_id, created_at)
 │   ├── lib/
+│   │   ├── ai/gemini.ts           # Konfigurasi model primary/fallback & retry helper (+ unit test)
 │   │   ├── helpers/mood.ts        # Helper style, emoji, prepareChartData, computeMoodStats (+ unit test)
 │   │   ├── supabase/server.ts     # Supabase SSR client + getCurrentUser (React.cache)
 │   │   ├── validations/journal.ts # Schema Zod terpusat (+ unit test)
@@ -168,6 +169,11 @@ mindlog-ai/
    DATABASE_URL=your_postgres_connection_string
    GOOGLE_AI_API_KEY=your_gemini_api_key
    NEXT_PUBLIC_BASE_URL=http://localhost:3000
+
+   # Opsional: override model primary & fallback Gemini
+   GEMINI_CHAT_MODEL=gemini-4-hydrogen
+   GEMINI_CHAT_FALLBACK_MODEL=gemini-3.5-flash-lite
+   GEMINI_ANALYZE_MODEL=gemini-3.5-flash-lite
    ```
 
 3. **Konfigurasi Supabase Auth**
