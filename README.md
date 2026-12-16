@@ -14,7 +14,7 @@
 
 ## ✨ Fitur Utama
 
-- **📱 Mobile-First Experience** — Antarmuka bersih dan fokus pada pengalaman mobile dengan *Top Navigation* dan *Bottom Navigation* (`Beranda`, `Chat AI`, `Laporan`, `Profile`).
+- **📱 Mobile-First & Installable PWA** — Antarmuka fokus mobile dengan *Top/Bottom Navigation* serta dukungan Progressive Web App (`manifest.ts`, service worker, dan ikon adaptif 192/512px) sehingga bisa diinstal langsung ke home screen Android/iOS.
 - **📝 Smart Journaling (CRUD Lengkap)** — Tulis catatan harian dengan validasi karakter (`10–5000` karakter), baca cerita lengkap lewat modal detail, edit catatan (otomatis mereset analisis AI lama agar bisa dianalisis ulang), dan hapus catatan dengan konfirmasi.
 - **🤖 3 Kemampuan AI Terintegrasi (Gemini dengan Auto-Fallback)**:
   1. **AI Mood Analysis** — Menganalisis satu entri jurnal menjadi skor mood (`1–10`), label emosi (`mood_label`), dan saran hangat singkat (`aiSummary`) menggunakan `gemini-3.5-flash-lite` dengan fallback otomatis ke `gemini-flash-latest`.
@@ -129,7 +129,8 @@ mindlog-ai/
 │   │   │   ├── callback/          # PKCE auth callback handler
 │   │   │   └── reset-password/    # Halaman atur password baru dari tautan reset
 │   │   ├── globals.css            # Tailwind CSS v4 + dark mode tokens + @utility pb-safe
-│   │   ├── layout.tsx             # Root layout + theme bootstrapper
+│   │   ├── layout.tsx             # Root layout + PWA metadata & theme bootstrapper
+│   │   ├── manifest.ts            # Web App Manifest untuk instalasi PWA
 │   │   ├── not-found.tsx          # Halaman 404 kustom
 │   │   └── page.tsx               # Redirect root ke /dashboard
 │   ├── components/
