@@ -11,6 +11,8 @@ interface JournalCarouselProps {
 
 export function JournalCarousel({ entries }: JournalCarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const prevTopIdRef = useRef<string | undefined>(entries[0]?.id);
+  const prevLengthRef = useRef<number>(entries.length);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(entries.length > 1);
 
@@ -21,6 +23,23 @@ export function JournalCarousel({ entries }: JournalCarouselProps) {
     setCanScrollLeft(scrollLeft > 4);
     setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 4);
   }, []);
+
+  useEffect(() => {
+    const currentTopId = entries[0]?.id;
+    const isNewEntryPrepended =
+      currentTopId !== undefined &&
+      currentTopId !== prevTopIdRef.current &&
+      entries.length >= prevLengthRef.current;
+
+    prevTopIdRef.current = currentTopId;
+    prevLengthRef.current = entries.length;
+
+    if (isNewEntryPrepended && scrollRef.current) {
+      scrollRef.current.scrollTo({ left: 0, behavior: "smooth" });
+    }
+
+    requestAnimationFrame(updateScrollState);
+  }, [entries, updateScrollState]);
 
   useEffect(() => {
     updateScrollState();

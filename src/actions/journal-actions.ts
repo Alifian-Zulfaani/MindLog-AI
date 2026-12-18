@@ -2,6 +2,7 @@
 
 import { db } from "@/db";
 import { entries } from "@/db/schema";
+import { generateMoodAnalysis, type AnalyzedMoodResult } from "@/lib/ai/mood-analysis";
 import { createClient } from "@/lib/supabase/server";
 import { entryIdSchema, journalSchema } from "@/lib/validations/journal";
 import { and, eq } from "drizzle-orm";
@@ -10,14 +11,25 @@ import { revalidatePath } from "next/cache";
 export type JournalState = {
   message?: string;
   success: boolean;
+  analyzed?: boolean;
 };
 
 export type ActionResult = {
   success: boolean;
   message: string;
+  analyzed?: boolean;
 };
 
-// Fungsi untuk membuat entri jurnal baru
+async function tryAnalyzeMood(content: string): Promise<AnalyzedMoodResult | null> {
+  try {
+    return await generateMoodAnalysis(content);
+  } catch (error) {
+    console.warn("Auto-analyze mood skipped (fallback to manual):", error);
+    return null;
+  }
+}
+
+// Fungsi untuk membuat entri jurnal baru sekaligus menganalisis mood secara otomatis
 export async function createEntry(_prevState: JournalState, formData: FormData): Promise<JournalState> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -36,21 +48,30 @@ export async function createEntry(_prevState: JournalState, formData: FormData):
     };
   }
 
+  const analysis = await tryAnalyzeMood(validatedFields.data.content);
+
   try {
     await db.insert(entries).values({
       userId: user.id,
       contentRaw: validatedFields.data.content,
+      moodScore: analysis?.mood_score ?? null,
+      moodLabel: analysis?.mood_label ?? null,
+      aiSummary: analysis?.advice ?? null,
     });
 
     revalidatePath("/dashboard");
     revalidatePath("/report");
-    return { message: "Jurnal berhasil disimpan!", success: true };
+    return {
+      message: analysis ? "Jurnal disimpan & dianalisis!" : "Jurnal berhasil disimpan!",
+      success: true,
+      analyzed: Boolean(analysis),
+    };
   } catch {
     return { message: "Gagal menyimpan database", success: false };
   }
 }
 
-// Fungsi untuk memperbarui isi jurnal milik user (mereset analisis AI agar bisa dianalisis ulang)
+// Fungsi untuk memperbarui isi jurnal milik user dan menganalisis ulang mood
 export async function updateEntry(entryId: string, content: string): Promise<ActionResult> {
   const parsedId = entryIdSchema.safeParse(entryId);
   if (!parsedId.success) {
@@ -71,25 +92,36 @@ export async function updateEntry(entryId: string, content: string): Promise<Act
     return { success: false, message: "Unauthorized" };
   }
 
+  const [existing] = await db
+    .select({ id: entries.id })
+    .from(entries)
+    .where(and(eq(entries.id, parsedId.data), eq(entries.userId, user.id)))
+    .limit(1);
+
+  if (!existing) {
+    return { success: false, message: "Jurnal tidak ditemukan atau tidak memiliki akses." };
+  }
+
+  const analysis = await tryAnalyzeMood(validated.data.content);
+
   try {
-    const updated = await db
+    await db
       .update(entries)
       .set({
         contentRaw: validated.data.content,
-        moodScore: null,
-        moodLabel: null,
-        aiSummary: null,
+        moodScore: analysis?.mood_score ?? null,
+        moodLabel: analysis?.mood_label ?? null,
+        aiSummary: analysis?.advice ?? null,
       })
-      .where(and(eq(entries.id, parsedId.data), eq(entries.userId, user.id)))
-      .returning({ id: entries.id });
-
-    if (updated.length === 0) {
-      return { success: false, message: "Jurnal tidak ditemukan atau tidak memiliki akses." };
-    }
+      .where(and(eq(entries.id, parsedId.data), eq(entries.userId, user.id)));
 
     revalidatePath("/dashboard");
     revalidatePath("/report");
-    return { success: true, message: "Jurnal berhasil diperbarui." };
+    return {
+      success: true,
+      analyzed: Boolean(analysis),
+      message: analysis ? "Jurnal diperbarui & dianalisis ulang." : "Jurnal berhasil diperbarui.",
+    };
   } catch {
     return { success: false, message: "Gagal memperbarui jurnal." };
   }

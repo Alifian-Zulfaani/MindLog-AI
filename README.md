@@ -40,9 +40,9 @@ Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Se
 7. Di Server Components, `getCurrentUser()` ([src/lib/supabase/server.ts](src/lib/supabase/server.ts)) dibungkus `React.cache()` agar pengecekan user tidak dipanggil berulang kali dalam satu request lifecycle.
 
 ### 2. Journaling (Create, Read, Update & Delete)
-- **Create (`createEntry`)**: Form di [CreateEntryForm.tsx](src/components/features/CreateEntryForm.tsx) mengirim teks ke `createEntry` ([src/actions/journal-actions.ts](src/actions/journal-actions.ts)), divalidasi dengan `journalSchema` (`.trim()`, `min(10)`, `max(5000)`), disimpan ke tabel `entries`, lalu melakukan `revalidatePath("/dashboard")` dan `revalidatePath("/report")`.
-- **Read (`dashboard/page.tsx`)**: Mengambil maksimal 30 entri terbaru untuk carousel [JournalCard.tsx](src/components/features/JournalCard.tsx) dan data 8 hari terakhir untuk grafik mingguan.
-- **Update & Delete (`updateEntry`, `deleteEntry`)**: Hanya memodifikasi/menghapus baris jika `and(eq(entries.id, entryId), eq(entries.userId, user.id))` cocok. Saat konten diedit, kolom `moodScore`, `moodLabel`, dan `aiSummary` di-reset ke `null`.
+- **Create + Auto-Analyze (`createEntry`)**: Form di [CreateEntryForm.tsx](src/components/features/CreateEntryForm.tsx) mengirim teks ke `createEntry` ([src/actions/journal-actions.ts](src/actions/journal-actions.ts)), divalidasi dengan `journalSchema` (`.trim()`, `min(10)`, `max(5000)`), lalu otomatis memanggil `generateMoodAnalysis` ([src/lib/ai/mood-analysis.ts](src/lib/ai/mood-analysis.ts)) sebelum menyimpan ke tabel `entries` (jika AI sedang sibuk, jurnal tetap tersimpan dengan tombol analisis manual sebagai fallback).
+- **Read (`dashboard/page.tsx`)**: Mengambil maksimal 30 entri terbaru untuk carousel [JournalCarousel.tsx](src/components/features/JournalCarousel.tsx) (yang otomatis menggulir ke pojok kiri saat jurnal baru ditambahkan) dan data 8 hari terakhir untuk grafik mingguan.
+- **Update & Delete (`updateEntry`, `deleteEntry`)**: Hanya memodifikasi/menghapus baris jika `and(eq(entries.id, entryId), eq(entries.userId, user.id))` cocok. Saat konten diedit, mood langsung dianalisis ulang secara otomatis.
 
 ### 3. Cara Kerja AI #1 — Analisis Mood per Entri (`analyzeEntry`)
 ```text

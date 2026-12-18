@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, Eye, Loader2, Pencil, Sparkles, Trash2, X } from "lucide-react";
+import { CalendarDays, Loader2, Pencil, Sparkles, Trash2, X } from "lucide-react";
 import { AnalyzeButton } from "@/components/features/AnalyzeButton";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -109,7 +109,17 @@ export function JournalCard({ entry }: JournalCardProps) {
   return (
     <>
       <div
-        className={`flex-none w-[85%] sm:w-[320px] snap-center flex flex-col justify-between p-5 rounded-3xl border transition-all shadow-sm ${getCardStyle(entry.moodScore)}`}
+        role="button"
+        tabIndex={0}
+        aria-label="Buka detail jurnal"
+        onClick={() => setIsOpen(true)}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            setIsOpen(true);
+          }
+        }}
+        className={`flex-none w-[85%] sm:w-[320px] snap-start flex flex-col justify-between p-5 rounded-3xl border transition-all shadow-sm cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 group ${getCardStyle(entry.moodScore)}`}
       >
         <div>
           {/* Header Card */}
@@ -133,18 +143,11 @@ export function JournalCard({ entry }: JournalCardProps) {
           </div>
 
           {/* Konten Jurnal */}
-          <button
-            type="button"
-            onClick={() => setIsOpen(true)}
-            className="w-full text-left min-h-15 group cursor-pointer focus:outline-none"
-          >
+          <div className="min-h-15">
             <p className="text-slate-700 dark:text-slate-200 text-sm leading-relaxed line-clamp-3 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
               {entry.contentRaw}
             </p>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-1.5 opacity-80 group-hover:opacity-100">
-              <Eye className="h-3 w-3" /> Baca &amp; kelola
-            </span>
-          </button>
+          </div>
         </div>
 
         {/* Footer — AI Insight atau Tombol Analisis */}
@@ -157,7 +160,11 @@ export function JournalCard({ entry }: JournalCardProps) {
               </p>
             </div>
           ) : (
-            <div className="w-full">
+            <div
+              className="w-full"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
               <AnalyzeButton id={entry.id} />
             </div>
           )}
@@ -207,7 +214,7 @@ export function JournalCard({ entry }: JournalCardProps) {
                   disabled={isPending}
                 />
                 <p className="text-[11px] text-slate-400">
-                  Menyimpan perubahan akan mereset analisis AI sebelumnya agar dapat dianalisis ulang.
+                  Menyimpan perubahan akan otomatis menganalisis ulang mood jurnal ini.
                 </p>
               </div>
             ) : (

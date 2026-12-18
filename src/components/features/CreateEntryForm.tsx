@@ -69,9 +69,16 @@ export function CreateEntryForm() {
     >
       {/* Overlay Sukses (Muncul 2.5 Detik) */}
       {showSuccess && (
-        <div className="absolute inset-0 bg-white/95 dark:bg-card/95 z-20 flex flex-col items-center justify-center text-green-600 animate-in fade-in zoom-in duration-300">
+        <div className="absolute inset-0 bg-white/95 dark:bg-card/95 z-20 flex flex-col items-center justify-center text-center px-4 text-green-600 animate-in fade-in zoom-in duration-300">
           <CheckCircle2 className="h-8 w-8 mb-2" />
-          <p className="font-semibold text-sm">Jurnal Tersimpan!</p>
+          <p className="font-semibold text-sm">
+            {state.analyzed ? "Jurnal Tersimpan & Dianalisis!" : "Jurnal Tersimpan!"}
+          </p>
+          {!state.analyzed && (
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              AI sedang sibuk, analisis bisa dicoba ulang dari kartu.
+            </p>
+          )}
         </div>
       )}
 
@@ -130,7 +137,10 @@ export function CreateEntryForm() {
           className="rounded-full bg-indigo-600 hover:bg-indigo-700 text-white px-5 transition-all active:scale-95"
         >
           {isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Menganalisis...
+            </>
           ) : (
             <>Simpan <Send className="h-3 w-3" /></>
           )}
