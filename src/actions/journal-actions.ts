@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { entries } from "@/db/schema";
 import { createClient } from "@/lib/supabase/server";
 import { entryIdSchema, journalSchema } from "@/lib/validations/journal";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 export type JournalState = {
@@ -123,39 +123,5 @@ export async function deleteEntry(entryId: string): Promise<ActionResult> {
     return { success: true, message: "Jurnal berhasil dihapus." };
   } catch {
     return { success: false, message: "Gagal menghapus jurnal." };
-  }
-}
-
-// Fungsi untuk mengekspor seluruh jurnal milik user dalam format JSON
-export async function exportUserEntries() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return { success: false as const, error: "Unauthorized" };
-  }
-
-  try {
-    const data = await db
-      .select({
-        id: entries.id,
-        contentRaw: entries.contentRaw,
-        moodScore: entries.moodScore,
-        moodLabel: entries.moodLabel,
-        aiSummary: entries.aiSummary,
-        createdAt: entries.createdAt,
-      })
-      .from(entries)
-      .where(eq(entries.userId, user.id))
-      .orderBy(desc(entries.createdAt));
-
-    return {
-      success: true as const,
-      entries: data.map((item) => ({
-        ...item,
-        createdAt: item.createdAt.toISOString(),
-      })),
-    };
-  } catch {
-    return { success: false as const, error: "Gagal mengambil data jurnal." };
   }
 }

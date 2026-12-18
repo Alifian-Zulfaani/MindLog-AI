@@ -21,7 +21,7 @@
   2. **AI Chat Reflection** — Ruang ngobrol multi-turn yang dapat menyertakan **5 jurnal terakhir** pengguna sebagai konteks percakapan (`gemini-4-hydrogen` → `gemini-3.5-flash-lite` → `gemini-flash-latest`).
   3. **AI 30-Day Report Summary** — Ringkasan on-demand dari hingga 25 entri selama 30 hari terakhir (`gemini-4-hydrogen` → `gemini-3.5-flash-lite` → `gemini-flash-latest`).
 - **📊 Grafik & Laporan Mood (Timezone-Aware)** — Grafik tren mingguan (7 hari) dan bulanan (30 hari) dihitung sesuai timezone lokal browser pengguna, lengkap dengan rata-rata skor, distribusi mood (Positif/Netral/Berat), dan label emosi terbanyak.
-- **👤 Profil, Tema & Ekspor Data** — Ubah nama tampilan, ganti tema Terang/Gelap (persisten di `localStorage`), dan unduh cadangan seluruh jurnal dalam format JSON.
+- **👤 Profil, Keamanan & Tema** — Ubah nama tampilan, atur username, kelola password akun, dan ganti tema Terang/Gelap (persisten di `localStorage`) lewat antarmuka modal bottom-sheet yang rapi.
 - **🔐 Secure & Private (Flexible Auth)** — Mendukung login **Email/Username + Password**, pendaftaran akun baru, fitur **Lupa & Reset Password**, serta **Magic Link** sebagai opsi masuk tanpa password. Dilengkapi proteksi *middleware*, validasi *open-redirect* pada callback, dan verifikasi kepemilikan `userId` di seluruh Server Actions.
 
 ---
@@ -39,11 +39,10 @@ Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Se
 6. [middleware.ts](src/middleware.ts) me-refresh sesi pada setiap request dan mengarahkan user yang belum login ke `/login`.
 7. Di Server Components, `getCurrentUser()` ([src/lib/supabase/server.ts](src/lib/supabase/server.ts)) dibungkus `React.cache()` agar pengecekan user tidak dipanggil berulang kali dalam satu request lifecycle.
 
-### 2. Journaling (Create, Read, Update, Delete & Export)
+### 2. Journaling (Create, Read, Update & Delete)
 - **Create (`createEntry`)**: Form di [CreateEntryForm.tsx](src/components/features/CreateEntryForm.tsx) mengirim teks ke `createEntry` ([src/actions/journal-actions.ts](src/actions/journal-actions.ts)), divalidasi dengan `journalSchema` (`.trim()`, `min(10)`, `max(5000)`), disimpan ke tabel `entries`, lalu melakukan `revalidatePath("/dashboard")` dan `revalidatePath("/report")`.
 - **Read (`dashboard/page.tsx`)**: Mengambil maksimal 30 entri terbaru untuk carousel [JournalCard.tsx](src/components/features/JournalCard.tsx) dan data 8 hari terakhir untuk grafik mingguan.
 - **Update & Delete (`updateEntry`, `deleteEntry`)**: Hanya memodifikasi/menghapus baris jika `and(eq(entries.id, entryId), eq(entries.userId, user.id))` cocok. Saat konten diedit, kolom `moodScore`, `moodLabel`, dan `aiSummary` di-reset ke `null`.
-- **Export (`exportUserEntries`)**: Mengambil seluruh jurnal milik `user.id` dari PostgreSQL dan mengunduhnya di browser sebagai file `mindlog-entries-YYYY-MM-DD.json`.
 
 ### 3. Cara Kerja AI #1 — Analisis Mood per Entri (`analyzeEntry`)
 ```text
@@ -113,13 +112,13 @@ mindlog-ai/
 │   ├── actions/
 │   │   ├── ai-actions.ts          # analyzeEntry, sendChatReflection, generateMoodReportSummary
 │   │   ├── auth-actions.ts        # login, signOutAction, updateProfileAction
-│   │   └── journal-actions.ts     # createEntry, updateEntry, deleteEntry, exportUserEntries
+│   │   └── journal-actions.ts     # createEntry, updateEntry, deleteEntry
 │   ├── app/
-│   │   ├── (auth)/login/          # Halaman login Magic Link
+│   │   ├── (auth)/login/          # Halaman Masuk (Password/Username), Magic Link, Daftar, Lupa Password
 │   │   ├── (dashboard)/
 │   │   │   ├── chat/              # Halaman AI Chat Reflection
 │   │   │   ├── dashboard/         # Beranda: input jurnal, carousel, grafik mingguan
-│   │   │   ├── profile/           # Profil, edit nama, tema gelap/terang, ekspor JSON
+│   │   │   ├── profile/           # Profil, edit nama & username, ubah password, tema gelap/terang
 │   │   │   ├── report/            # Laporan mood 30 hari & ringkasan AI
 │   │   │   ├── error.tsx          # Error boundary dashboard
 │   │   │   ├── layout.tsx         # Layout TopNav + BottomNav

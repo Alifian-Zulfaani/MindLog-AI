@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { CalendarDays, Eye, Loader2, Pencil, Sparkles, Trash2, X } from "lucide-react";
 import { AnalyzeButton } from "@/components/features/AnalyzeButton";
 import { Button } from "@/components/ui/button";
@@ -164,14 +165,16 @@ export function JournalCard({ entry }: JournalCardProps) {
       </div>
 
       {/* Bottom Sheet / Modal Detail, Edit, Hapus Jurnal */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs sm:p-4 animate-in fade-in duration-200"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Detail Jurnal"
-          onClick={closeModal}
-        >
+      {isOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs sm:p-4 animate-in fade-in duration-200"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Detail Jurnal"
+            onClick={closeModal}
+          >
           <div
             className="w-full max-w-lg sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-card border-t sm:border border-slate-100 dark:border-border shadow-2xl p-5 pb-8 sm:pb-5 space-y-4 max-h-[88vh] overflow-y-auto animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-2 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -315,8 +318,9 @@ export function JournalCard({ entry }: JournalCardProps) {
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   );
 }
