@@ -15,7 +15,7 @@
 ## ✨ Fitur Utama
 
 - **📱 Mobile-First & Installable PWA** — Antarmuka fokus mobile dengan *Top/Bottom Navigation* serta dukungan Progressive Web App (`manifest.ts`, service worker, dan ikon adaptif 192/512px) sehingga bisa diinstal langsung ke home screen Android/iOS.
-- **📝 Smart Journaling (CRUD Lengkap)** — Tulis catatan harian dengan validasi karakter (`10–5000` karakter), baca cerita lengkap lewat modal detail, edit catatan (otomatis mereset analisis AI lama agar bisa dianalisis ulang), dan hapus catatan dengan konfirmasi.
+- **📝 Smart Journaling (CRUD + Auto-Analyze)** — Tulis catatan harian dengan *quick starter prompts* dan validasi (`10–5000` karakter), analisis mood otomatis saat menyimpan/mengedit, baca cerita lengkap lewat *bottom-sheet* dengan mengetuk kartu, dan hapus catatan dengan konfirmasi.
 - **🤖 3 Kemampuan AI Terintegrasi (Gemini dengan Auto-Fallback)**:
   1. **AI Mood Analysis** — Menganalisis satu entri jurnal menjadi skor mood (`1–10`), label emosi (`mood_label`), dan saran hangat singkat (`aiSummary`) menggunakan `gemini-3.5-flash-lite` dengan fallback otomatis ke `gemini-flash-latest`.
   2. **AI Chat Reflection** — Ruang ngobrol multi-turn yang dapat menyertakan **5 jurnal terakhir** pengguna sebagai konteks percakapan (`gemini-4-hydrogen` → `gemini-3.5-flash-lite` → `gemini-flash-latest`).
@@ -74,7 +74,7 @@ Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Se
    └─ 5. Panggil `model.startChat({ history }).sendMessage(pesanTerakhir)` → balas ke UI
 ```
 - **Mengapa konteks ditaruh di `systemInstruction`?** Karena model LLM bersifat *stateless* di setiap request API. Dengan menyuntikkan 5 jurnal terbaru ke `systemInstruction` di server, Gemini langsung memahami latar belakang kondisi emosional pengguna tanpa user harus menyalin-tempel isi jurnalnya secara manual.
-- **Privasi & kontrol**: Pengguna bisa mematikan toggle *"Sertakan 5 jurnal terakhir sebagai konteks"* kapan saja bila ingin mengobrol tanpa konteks jurnal. Riwayat chat disimpan di state browser (hilang saat halaman di-refresh atau klik **Reset**).
+- **Privasi & kontrol**: Pengguna bisa mematikan toggle *"Sertakan 5 jurnal terakhir sebagai konteks"* kapan saja bila ingin mengobrol tanpa konteks jurnal. Riwayat chat disimpan di `localStorage` per akun (`mindlog-chat-${userId}`) sehingga tetap aman saat berpindah tab atau refresh, dan bisa dihapus kapan saja lewat tombol **Reset**.
 
 ### 5. Cara Kerja AI #3 — Ringkasan Laporan 30 Hari (`generateMoodReportSummary`)
 - Dipicu secara **on-demand** saat pengguna menekan tombol *"Buat Ringkasan"* di halaman `/report` ([ReportAiSummary.tsx](src/components/features/ReportAiSummary.tsx)) agar tidak menghabiskan kuota API setiap kali halaman dibuka.
@@ -93,7 +93,7 @@ Semua pemanggilan Gemini AI dilakukan **exclusively di server** melalui React Se
 |-------|-----------|
 | **Framework** | [Next.js 15](https://nextjs.org/) (App Router + Turbopack) |
 | **Language** | TypeScript 5 |
-| **Database & Auth** | [Supabase](https://supabase.com/) (PostgreSQL + Magic Link Auth) |
+| **Database & Auth** | [Supabase](https://supabase.com/) (PostgreSQL + Password, Username & Magic Link Auth) |
 | **ORM** | [Drizzle ORM](https://orm.drizzle.team/) |
 | **AI Model** | [Google Gemini](https://ai.google.dev/) (`gemini-4-hydrogen` + `gemini-3.5-flash-lite` fallback) |
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
@@ -111,7 +111,7 @@ mindlog-ai/
 ├── src/
 │   ├── actions/
 │   │   ├── ai-actions.ts          # analyzeEntry, sendChatReflection, generateMoodReportSummary
-│   │   ├── auth-actions.ts        # login, signOutAction, updateProfileAction
+│   │   ├── auth-actions.ts        # loginWithPassword, registerWithPassword, login, reset/update password, updateProfileAction, signOutAction
 │   │   └── journal-actions.ts     # createEntry, updateEntry, deleteEntry
 │   ├── app/
 │   │   ├── (auth)/login/          # Halaman Masuk (Password/Username), Magic Link, Daftar, Lupa Password
@@ -133,15 +133,17 @@ mindlog-ai/
 │   │   ├── not-found.tsx          # Halaman 404 kustom
 │   │   └── page.tsx               # Redirect root ke /dashboard
 │   ├── components/
-│   │   ├── features/              # AnalyzeButton, ChatInterface, CreateEntryForm, JournalCard,
-│   │   │                          # MoodChart, ProfileClient, ReportAiSummary, WeeklyMoodCard
-│   │   ├── shared/                # BottomNav, TopNav, UserNav
+│   │   ├── features/              # AnalyzeButton, ChatInterface, CreateEntryForm, JournalCard, JournalCarousel,
+│   │   │                          # MoodChart, ProfileClient, ReportAiSummary, ResetPasswordForm, WeeklyMoodCard
+│   │   ├── shared/                # BottomNav, PwaRegister, TopNav, UserNav
 │   │   └── ui/                    # Primitif UI (button, card, dropdown-menu, input, label, textarea)
 │   ├── db/
 │   │   ├── index.ts               # Drizzle + Postgres singleton connection
-│   │   └── schema.ts              # Tabel entries + index (user_id, created_at)
+│   │   └── schema.ts              # Tabel entries (index user_id, created_at) & profiles
 │   ├── lib/
-│   │   ├── ai/gemini.ts           # Konfigurasi model primary/fallback & retry helper (+ unit test)
+│   │   ├── ai/
+│   │   │   ├── gemini.ts          # Konfigurasi model primary/fallback & retry helper (+ unit test)
+│   │   │   └── mood-analysis.ts   # Helper generateMoodAnalysis untuk auto-analyze & retry
 │   │   ├── helpers/mood.ts        # Helper style, emoji, prepareChartData, computeMoodStats (+ unit test)
 │   │   ├── supabase/server.ts     # Supabase SSR client + getCurrentUser (React.cache)
 │   │   ├── validations/
@@ -149,6 +151,7 @@ mindlog-ai/
 │   │   │   └── journal.ts         # Schema validasi jurnal & profil (+ unit test)
 │   │   └── utils.ts
 │   └── types/index.ts             # Shared TypeScript types
+├── public/                        # sw.js, icon-192.png, icon-512.png, icon-maskable-512.png, logo.png
 ├── middleware.ts                  # Route protection & Supabase session refresh
 ├── drizzle.config.ts              # Konfigurasi Drizzle Kit
 ├── eslint.config.mjs              # Konfigurasi ESLint
@@ -199,7 +202,7 @@ mindlog-ai/
    npm run dev        # Jalankan server lokal di http://localhost:3000
    npx tsc --noEmit   # Cek tipe TypeScript
    npm run lint       # Cek ESLint
-   npm test           # Jalankan unit test (mood helpers & validasi)
+   npm test           # Jalankan unit test (Gemini fallback, mood helpers, auth & validasi)
    npm run build      # Build production
    ```
 
